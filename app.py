@@ -1,4 +1,6 @@
 
+import csv
+import io
 import streamlit as st
 
 from analyzer import (
@@ -6,129 +8,236 @@ from analyzer import (
     analyze_resume
 )
 
+
 st.set_page_config(
     page_title="AI Resume Analyzer",
     page_icon="📄",
     layout="wide"
 )
 
-st.title("AI Resume Analyzer")
-st.caption("NLP-powered Resume and Job Matching")
 
-st.info(
-    "Upload a resume and enter a job description "
-    "to identify matching skills and skill gaps."
+def generate_report(result):
+
+    output = io.StringIO()
+
+    writer = csv.writer(output)
+
+    writer.writerow(["Metric", "Result"])
+
+    writer.writerow([
+        "Skill Match (%)",
+        result["skill_score"]
+    ])
+
+    writer.writerow([
+        "Text Similarity (%)",
+        result["similarity_score"]
+    ])
+
+    writer.writerow([
+        "Matched Skills",
+        ", ".join(result["matched_skills"])
+    ])
+
+    writer.writerow([
+        "Missing Skills",
+        ", ".join(result["missing_skills"])
+    ])
+
+    return output.getvalue()
+
+
+st.title("AI Resume Analyzer")
+
+st.caption(
+    "NLP-powered job matching and skill gap analysis"
 )
 
-col1, col2 = st.columns(2)
 
-with col1:
-    resume = st.file_uploader(
-        "Upload Resume",
-        type=["pdf"]
+with st.sidebar:
+
+    st.header("About")
+
+    st.write(
+        "Compare your resume with a job "
+        "description using statistical NLP."
     )
 
-with col2:
-    job_description = st.text_area(
-        "Job Description",
-        height=200
+    st.subheader("Technologies")
+
+    st.markdown("""
+    - Python
+    - Streamlit
+    - PyMuPDF
+    - Scikit-learn
+    - TF-IDF
+    - Cosine Similarity
+    """)
+
+    st.info(
+        "This is an educational tool, "
+        "not a hiring prediction system."
     )
 
-if st.button(
-    "Analyze Resume",
-    type="primary",
-    use_container_width=True
-):
+
+with st.form("resume_form"):
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+
+        resume = st.file_uploader(
+            "Upload Resume",
+            type=["pdf"]
+        )
+
+    with col2:
+
+        job_description = st.text_area(
+            "Enter Job Description",
+            height=200
+        )
+
+    submitted = st.form_submit_button(
+        "Analyze Resume",
+        type="primary"
+    )
+
+
+if "result" not in st.session_state:
+    st.session_state.result = None
+
+
+if submitted:
+
+    st.session_state.result = None
 
     if resume is None:
+
         st.warning("Please upload a resume.")
 
     elif not job_description.strip():
+
         st.warning("Please enter a job description.")
 
     else:
+
         try:
+
             with st.spinner("Analyzing resume..."):
 
                 resume_text = extract_pdf_text(resume)
 
                 if not resume_text.strip():
+
                     st.warning(
-                        "No readable text found."
+                        "No readable text found in PDF."
                     )
-                    st.stop()
 
-                result = analyze_resume(
-                    resume_text,
-                    job_description
-                )
+                else:
 
-            st.success("Analysis completed!")
+                    st.session_state.result = (
+                        analyze_resume(
+                            resume_text,
+                            job_description
+                        )
+                    )
 
-            st.subheader("Analysis Results")
+        except Exception:
 
-            score = result["skill_score"]
-
-            m1, m2, m3 = st.columns(3)
-
-            m1.metric(
-                "Skill Match",
-                f"{score}%" if score is not None
-                else "N/A"
+            st.error(
+                "Unable to analyze the resume. "
+                "Please check your PDF file."
             )
 
-            m2.metric(
-                "Text Similarity",
-                f'{result["similarity_score"]}%'
-            )
 
-            m3.metric(
-                "Missing Skills",
-                len(result["missing_skills"])
-            )
+result = st.session_state.result
 
-            if score is not None:
-                st.progress(score / 100)
-            else:
-                st.info(
-                    "No known skills detected "
-                    "in the job description."
-                )
 
-            left, right = st.columns(2)
+if result is not None:
 
-            with left:
-                st.subheader("Matched Skills")
+    st.success("Analysis completed!")
 
-                for skill in result["matched_skills"]:
-                    st.success(skill)
+    st.caption("Results from your last submitted analysis.")
 
-                if not result["matched_skills"]:
-                    st.write("No matching skills found.")
+    st.subheader("Analysis Overview")
 
-            with right:
-                st.subheader("Missing Skills")
+    skill_score = result["skill_score"]
 
-                for skill in result["missing_skills"]:
-                    st.warning(skill)
+    col1, col2, col3 = st.columns(3)
 
-                if not result["missing_skills"]:
-                    st.write("No missing known skills.")
+    col1.metric(
+        "Skill Match",
+        f"{skill_score}%"
+        if skill_score is not None
+        else "N/A"
+    )
 
-            st.subheader("Recommendations")
+    col2.metric(
+        "Text Similarity",
+        f'{result["similarity_score"]}%'
+    )
 
-            for skill in result["missing_skills"]:
-                st.write(
-                    f"- Learn or improve {skill}."
-                )
+    col3.metric(
+        "Missing Skills",
+        len(result["missing_skills"])
+    )
 
-            with st.expander("Extracted Resume Text"):
-                st.text(resume_text)
+    if skill_score is None:
 
-            st.caption(
-                "Scores are approximate text and skill "
-                "comparisons, not hiring predictions."
-            )
+        st.info(
+            "No recognized skills found "
+            "in the job description."
+        )
 
-        except Exception as error:
-            st.error(f"Analysis failed: {error}")
+    st.divider()
+
+    left, right = st.columns(2)
+
+    with left:
+
+        st.subheader("Matched Skills")
+
+        for skill in result["matched_skills"]:
+            st.success(skill)
+
+        if not result["matched_skills"]:
+            st.write("No recognized matching skills.")
+
+    with right:
+
+        st.subheader("Missing Skills")
+
+        for skill in result["missing_skills"]:
+            st.warning(skill)
+
+        if not result["missing_skills"]:
+            st.write("No missing recognized skills.")
+
+    st.divider()
+
+    st.subheader("Learning Recommendations")
+
+    for skill in result["missing_skills"]:
+        st.write(
+            f"- Practice {skill} through "
+            "a hands-on project."
+        )
+
+    if not result["missing_skills"]:
+        st.write(
+            "Review the full job description "
+            "for requirements beyond our skill list."
+        )
+
+    st.download_button(
+        label="Download Analysis Report",
+        data=generate_report(result),
+        file_name="resume_analysis.csv",
+        mime="text/csv"
+    )
+
+    st.caption(
+        "Keyword matching does not verify actual "
+        "skills, experience or suitability for a job."
+    )

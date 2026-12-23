@@ -40,3 +40,39 @@ SKILLS = [
     "Data Analysis",
     "Data Visualization"
 ]
+
+SKILL_ALIASES = {
+    "NLP": [
+        "Natural Language Processing"
+    ],
+    "Machine Learning": [
+        "ML"
+    ],
+    "Deep Learning": [
+        "DL"
+    ],
+    "JavaScript": [
+        "JS"
+    ],
+    "Scikit-learn": [
+        "sklearn",
+        "scikit learn"
+    ],
+    "CNN": [
+        "Convolutional Neural Network",
+        "Convolutional Neural Networks"
+    ],
+    "RAG": [
+        "Retrieval Augmented Generation",
+        "Retrieval-Augmented Generation"
+    ],
+    "LLM": [
+        "Large Language Model",
+        "Large Language Models",
+        "LLMs"
+    ],
+    "Node.js": [
+        "NodeJS",
+        "Node JS"
+    ]
+}

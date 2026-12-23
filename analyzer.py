@@ -4,7 +4,7 @@ import pymupdf
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
-from skills import SKILLS
+from skills import SKILLS, SKILL_ALIASES
 
 
 def extract_pdf_text(pdf_file):
@@ -19,20 +19,34 @@ def extract_pdf_text(pdf_file):
         )
 
 
+
 def extract_skills(text):
+
     found_skills = set()
 
     text = re.sub(r"\s+", " ", text)
 
     for skill in SKILLS:
-        pattern = (
-            r"(?<!\w)"
-            + re.escape(skill)
-            + r"(?!\w)"
-        )
 
-        if re.search(pattern, text, re.IGNORECASE):
-            found_skills.add(skill)
+        aliases = SKILL_ALIASES.get(skill, [])
+
+        variations = [skill] + aliases
+
+        for variation in variations:
+
+            pattern = (
+                r"(?<!\w)"
+                + re.escape(variation)
+                + r"(?!\w)"
+            )
+
+            if re.search(
+                pattern,
+                text,
+                re.IGNORECASE
+            ):
+                found_skills.add(skill)
+                break
 
     return found_skills
 
